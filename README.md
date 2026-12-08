@@ -29,6 +29,44 @@ bin/lint.php             — проверка синтаксиса всех PHP-
 ANALYSIS.md              — аналитический отчёт и план работ
 ```
 
+## Быстрый запуск в LXC-контейнере (Ubuntu)
+
+Нужен Linux-компьютер с LXD (`sudo snap install lxd && sudo lxd init --auto`).
+Один запуск на хосте создаёт контейнер Ubuntu 24.04, клонирует проект из git и поднимает всё:
+
+```sh
+git clone -b arena/54fafb5c-cmk-web-subscribe https://github.com/vsesem-git/cmk-web-subscribe.git
+cd cmk-web-subscribe
+./deploy/lxc/create-container.sh
+```
+
+Потом откройте **http://localhost:8080/** на хосте. Логины и пароли лежат в контейнере:
+`lxc exec cmk -- cat /root/cmk-credentials.txt` (администратор `admin` и подписчик `tester`).
+
+Что делает скрипт: `lxc launch` → установка git → `git clone` в `/opt/cmk-web-subscribe` →
+`deploy/install-ubuntu.sh` (nginx, PHP-FPM, веб-корень `public/`, создание пользователей,
+линтер, тесты, проверка 404 на закрытые пути) → проброс порта 8080.
+
+Повторный запуск с теми же аргументами обновляет код из git и переустанавливает конфиг.
+Параметры: `./deploy/lxc/create-container.sh [имя] [ветка] [git-url]`, переменные `IMAGE`, `HOST_PORT`.
+
+Если репозиторий приватный, в контейнере нужна авторизация git (`lxc exec cmk -- gh auth login`
+или SSH-ключ) — иначе клонирование не пройдёт.
+
+Внутри контейнера без хост-скрипта (например, на своей Ubuntu-VM):
+
+```sh
+sudo git clone -b arena/54fafb5c-cmk-web-subscribe https://github.com/vsesem-git/cmk-web-subscribe.git /opt/cmk-web-subscribe
+sudo /opt/cmk-web-subscribe/deploy/install-ubuntu.sh
+```
+
+Создать пользователя или сбросить пароль вручную:
+
+```sh
+sudo -u www-data php bin/make-user.php --login=ivan --categories=all --expires=2030-12-31
+sudo -u www-data php bin/make-user.php --login=admin --reset-password
+```
+
 ## Требования
 
 - PHP **8.1+** (используются `never`, `readonly`, `str_starts_with`). Расширения: `json`, `mbstring`,
@@ -38,10 +76,10 @@ ANALYSIS.md              — аналитический отчёт и план �
 
 ## Установка
 
-1. Разверните проект так, чтобы веб-корнем был каталог `public/`.
+1. Разверните проект так, чтобы веб-корнем был каталог `public/` (для Ubuntu — `deploy/install-ubuntu.sh`).
 2. Скопируйте `config.local.example.php` в `config.local.php` и задайте свои значения.
-3. Создайте первого администратора (файл `data/users.json`, поле `password_hash` — результат
-   `password_hash()`, роль `admin`, `active: true`). Демо-доступов в репозитории нет.
+3. Создайте администратора: `php bin/make-user.php --login=admin --role=admin` (пароль выводится один раз).
+   Демо-доступов в репозитории нет.
 4. Включите HTTPS. В настройках администратора задайте SMTP и, при необходимости, адрес источника вебинаров.
 
 ### Nginx
