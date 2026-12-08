@@ -107,7 +107,7 @@ php bin/lint.php .     # синтаксис всех PHP-файлов
 php tests/run.php      # тесты (данные — во временном каталоге)
 ```
 
-Оба запуска выполняются в CI (`.github/workflows/ci.yml`) на PHP 8.1–8.4.
+Оба запуска описаны в CI-конфиге `ci/github-actions-ci.yml` (PHP 8.1–8.4). Перенесите его в `.github/workflows/ci.yml`, когда будет право `workflows`.
 
 ## Ассеты
 
