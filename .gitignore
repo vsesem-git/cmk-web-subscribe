@@ -1,0 +1,16 @@
+# Данные и секреты: пользователи, журналы, лимиты, кэш, блокировки
+data/*
+!data/webinars.json
+config.local.php
+*.lock
+*.tmp
+*.log
+
+# Кэши и локальные инструменты
+.cache/
+.phpunit.result.cache
+.DS_Store
+Thumbs.db
+node_modules/
+.vscode/
+.idea/
