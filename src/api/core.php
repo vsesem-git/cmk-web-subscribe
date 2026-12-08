@@ -51,7 +51,7 @@ function api_core(string $action, string $method, array $query, array $body): bo
             api_require_method($method, 'POST');
             auth_forget();
             $_SESSION = [];
-            session_regenerate_id(true);
+            session_renew();
             json_response(['ok' => true, 'csrf' => csrf_token()]);
             return true;
 

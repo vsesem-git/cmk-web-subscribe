@@ -47,13 +47,21 @@ function session_boot(): void
     }
     $ua = hash('sha256', (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
     if (!isset($_SESSION['__ua'])) {
-        session_regenerate_id(true);
+        session_renew();
         $_SESSION['__ua'] = $ua;
     } elseif (!hash_equals((string) $_SESSION['__ua'], $ua)) {
         $_SESSION = [];
-        session_regenerate_id(true);
+        session_renew();
         $_SESSION['__ua'] = $ua;
         auth_reset_cache();
+    }
+}
+
+/** Сменить ID сессии (защита от фиксации), только если сессия активна (в CLI и тестах её нет). */
+function session_renew(): void
+{
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_regenerate_id(true);
     }
 }
 
@@ -110,7 +118,7 @@ function auth_reset_cache(): void
 /** Зафиксировать вход: новая ID сессии, привязка к логину и версии сессии. */
 function auth_login(array $u): void
 {
-    session_regenerate_id(true);
+    session_renew();
     $_SESSION['uid'] = (string) $u['login'];
     $_SESSION['sv'] = (int) ($u['session_epoch'] ?? 0);
     unset($_SESSION['csrf']);
