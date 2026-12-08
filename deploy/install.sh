@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Установка ЦМК на Ubuntu 22.04 / 24.04 (в т.ч. внутри LXC-контейнера).
+# Установка ЦМК в Debian 12/13 или Ubuntu 22.04/24.04 (в т.ч. внутри LXC-контейнера).
+# Alpine не поддерживается: этот скрипт использует apt и systemd.
 #
-#   sudo /opt/cmk-web-subscribe/deploy/install-ubuntu.sh
+#   /opt/cmk-web-subscribe/deploy/install.sh   (от root)
 #
 # Что делает (идемпотентно, повторный запуск безопасен):
 #   1. ставит nginx, PHP-FPM и расширения (нужен PHP 8.1+);
@@ -22,8 +23,18 @@ warn() { printf '\033[1;33mВНИМАНИЕ:\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mОШИБКА:\033[0m %s\n' "$*" >&2; exit 1; }
 
 if [[ $EUID -ne 0 ]]; then
+    command -v sudo >/dev/null 2>&1 || die "Запустите от root (или установите sudo)."
     exec sudo -E bash "$0" "$@"
 fi
+
+# ---------- 0. Проверка ОС ----------
+# shellcheck disable=SC1091
+. /etc/os-release
+case "${ID:-}" in
+    debian|ubuntu) ;;
+    *) die "ОС '${ID:-неизвестно}' не поддерживается. Нужны Debian 12/13 или Ubuntu 22.04/24.04 (Alpine — нет).";;
+esac
+command -v apt-get >/dev/null 2>&1 || die "Нет apt-get."
 
 export DEBIAN_FRONTEND=noninteractive
 
@@ -40,7 +51,7 @@ systemctl enable --now "php${PHP_VER}-fpm" >/dev/null
 
 # ---------- 2. Доступ www-data к коду ----------
 # PHP-FPM работает под www-data. Если checkout лежит в домашнем каталоге (режим 750), код не будет виден.
-if ! sudo -u www-data test -r "$APP_ROOT/public/index.php"; then
+if ! runuser -u www-data -- test -r "$APP_ROOT/public/index.php"; then
     die "www-data не может читать $APP_ROOT. Разверните проект в /opt (например, /opt/cmk-web-subscribe)."
 fi
 
@@ -65,13 +76,13 @@ if [[ -s "$APP_ROOT/data/users.json" ]]; then
     say "Пользователи уже есть (data/users.json) — создание пропущено"
 else
     say "Создание пользователей"
-    ADMIN_PASS="$(sudo -u www-data php "$APP_ROOT/bin/make-user.php" --login=admin --role=admin | sed -n 's/^Пароль: //p')"
+    ADMIN_PASS="$(runuser -u www-data -- php "$APP_ROOT/bin/make-user.php" --login=admin --role=admin | sed -n 's/^Пароль: //p')"
     {
         echo "Администратор: admin"
         echo "Пароль:        $ADMIN_PASS"
     } > "$CREDS_FILE"
     if [[ "${CMK_SKIP_TESTER:-0}" != "1" ]]; then
-        TESTER_PASS="$(sudo -u www-data php "$APP_ROOT/bin/make-user.php" --login=tester --categories=all --expires=2030-12-31 --email=tester@example.com | sed -n 's/^Пароль: //p')"
+        TESTER_PASS="$(runuser -u www-data -- php "$APP_ROOT/bin/make-user.php" --login=tester --categories=all --expires=2030-12-31 --email=tester@example.com | sed -n 's/^Пароль: //p')"
         {
             echo "Подписчик:     tester (все направления, подписка до 2030-12-31)"
             echo "Пароль:        $TESTER_PASS"
@@ -121,4 +132,4 @@ fi
 echo
 echo "  Журнал nginx:        /var/log/nginx/cmk-error.log"
 echo "  Журнал PHP-FPM:      journalctl -u php${PHP_VER}-fpm"
-echo "  Новый пароль:        sudo -u www-data php $APP_ROOT/bin/make-user.php --login=ИМЯ --reset-password"
+echo "  Новый пароль:        runuser -u www-data -- php $APP_ROOT/bin/make-user.php --login=ИМЯ --reset-password"

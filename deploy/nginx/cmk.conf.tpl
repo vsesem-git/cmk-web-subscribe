@@ -1,4 +1,4 @@
-# Конфиг nginx для ЦМК. Файл создаётся из шаблона deploy/install-ubuntu.sh.
+# Конфиг nginx для ЦМК. Файл создаётся из шаблона deploy/install.sh.
 # Веб-корень — public/ этого checkout. Всё, что вне public/ (data/, src/, config.php, tests/), недоступно по HTTP.
 server {
     listen 80 default_server;

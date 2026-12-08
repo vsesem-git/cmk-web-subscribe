@@ -29,43 +29,43 @@ bin/lint.php             — проверка синтаксиса всех PHP-
 ANALYSIS.md              — аналитический отчёт и план работ
 ```
 
-## Быстрый запуск в LXC-контейнере (Ubuntu)
+## Развёртывание в контейнере (Debian / Ubuntu)
 
-Нужен Linux-компьютер с LXD (`sudo snap install lxd && sudo lxd init --auto`).
-Один запуск на хосте создаёт контейнер Ubuntu 24.04, клонирует проект из git и поднимает всё:
-
-```sh
-git clone -b arena/54fafb5c-cmk-web-subscribe https://github.com/vsesem-git/cmk-web-subscribe.git
-cd cmk-web-subscribe
-./deploy/lxc/create-container.sh
-```
-
-Потом откройте **http://localhost:8080/** на хосте. Логины и пароли лежат в контейнере:
-`lxc exec cmk -- cat /root/cmk-credentials.txt` (администратор `admin` и подписчик `tester`).
-
-Что делает скрипт: `lxc launch` → установка git → `git clone` в `/opt/cmk-web-subscribe` →
-`deploy/install-ubuntu.sh` (nginx, PHP-FPM, веб-корень `public/`, создание пользователей,
-линтер, тесты, проверка 404 на закрытые пути) → проброс порта 8080.
-
-Повторный запуск с теми же аргументами обновляет код из git и переустанавливает конфиг.
-Параметры: `./deploy/lxc/create-container.sh [имя] [ветка] [git-url]`, переменные `IMAGE`, `HOST_PORT`.
-
-Если репозиторий приватный, в контейнере нужна авторизация git (`lxc exec cmk -- gh auth login`
-или SSH-ключ) — иначе клонирование не пройдёт.
-
-Внутри контейнера без хост-скрипта (например, на своей Ubuntu-VM):
+Поддерживаемые ОС: **Debian 12 или 13**, **Ubuntu 22.04 или 24.04**. Alpine не поддерживается
+(скрипт использует apt и systemd). Контейнер создаёте сами, например:
 
 ```sh
-sudo git clone -b arena/54fafb5c-cmk-web-subscribe https://github.com/vsesem-git/cmk-web-subscribe.git /opt/cmk-web-subscribe
-sudo /opt/cmk-web-subscribe/deploy/install-ubuntu.sh
+lxc launch images:debian/12 cmk      # или: lxc launch ubuntu:24.04 cmk
+lxc exec cmk -- bash
 ```
 
-Создать пользователя или сбросить пароль вручную:
+**Команда развёртывания** — выполняется внутри контейнера от root (в Debian `sudo` часто не установлен, поэтому `su -` или `lxc exec` от root):
 
 ```sh
-sudo -u www-data php bin/make-user.php --login=ivan --categories=all --expires=2030-12-31
-sudo -u www-data php bin/make-user.php --login=admin --reset-password
+apt-get update -qq && apt-get install -y -qq git ca-certificates && git clone -q -b arena/54fafb5c-cmk-web-subscribe https://github.com/vsesem-git/cmk-web-subscribe.git /opt/cmk-web-subscribe && /opt/cmk-web-subscribe/deploy/install.sh
 ```
+
+Скрипт ставит nginx и PHP-FPM (нужен PHP 8.1+; на Debian 11 PHP 7.4 — скрипт остановится с сообщением),
+настраивает веб-корень `public/`, создаёт пользователей `admin` и `tester`, прогоняет линтер и тесты
+и проверяет, что закрытые пути отдают 404.
+
+Итог:
+
+- Адрес: `http://<IP контейнера>/` (IP: `hostname -I`).
+- Логины и пароли: `cat /root/cmk-credentials.txt`.
+- Повторный запуск безопасен. Чтобы обновить код: `git -C /opt/cmk-web-subscribe pull && /opt/cmk-web-subscribe/deploy/install.sh`.
+
+Если репозиторий приватный, клонирование потребует авторизации git (токен или SSH-ключ в контейнере).
+
+Другие варианты:
+
+- **Через хост с LXD** (Linux): `./deploy/lxc/create-container.sh [имя] [ветка] [git-url]` сам создаёт контейнер Ubuntu 24.04, клонирует и разворачивает проект и пробрасывает порт `localhost:8080`.
+- **Свой пароль или новый пользователь** (от root в контейнере):
+
+  ```sh
+  runuser -u www-data -- php /opt/cmk-web-subscribe/bin/make-user.php --login=ivan --categories=all --expires=2030-12-31
+  runuser -u www-data -- php /opt/cmk-web-subscribe/bin/make-user.php --login=admin --reset-password
+  ```
 
 ## Требования
 
@@ -76,7 +76,7 @@ sudo -u www-data php bin/make-user.php --login=admin --reset-password
 
 ## Установка
 
-1. Разверните проект так, чтобы веб-корнем был каталог `public/` (для Ubuntu — `deploy/install-ubuntu.sh`).
+1. Разверните проект так, чтобы веб-корнем был каталог `public/` (для Ubuntu — `deploy/install.sh`).
 2. Скопируйте `config.local.example.php` в `config.local.php` и задайте свои значения.
 3. Создайте администратора: `php bin/make-user.php --login=admin --role=admin` (пароль выводится один раз).
    Демо-доступов в репозитории нет.

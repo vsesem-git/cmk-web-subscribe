@@ -58,7 +58,7 @@ fi
 "
 
 say "Установка ЦМК внутри контейнера"
-lxc exec "$NAME" -- bash "$APP_DIR/deploy/install-ubuntu.sh"
+lxc exec "$NAME" -- bash "$APP_DIR/deploy/install.sh"
 
 say "Проброс порта хост:$HOST_PORT -> контейнер:80"
 if lxc config device show "$NAME" 2>/dev/null | grep -q '^http:'; then
@@ -75,6 +75,6 @@ cat <<EOF
 
 Учётные данные: lxc exec $NAME -- cat /root/cmk-credentials.txt
 Зайти в контейнер:  lxc exec $NAME -- bash
-Обновить код:       lxc exec $NAME -- bash -c 'git -C /opt/cmk-web-subscribe pull && bash /opt/cmk-web-subscribe/deploy/install-ubuntu.sh'
+Обновить код:       lxc exec $NAME -- bash -c 'git -C /opt/cmk-web-subscribe pull && bash /opt/cmk-web-subscribe/deploy/install.sh'
 Удалить всё:        lxc delete -f $NAME
 EOF
